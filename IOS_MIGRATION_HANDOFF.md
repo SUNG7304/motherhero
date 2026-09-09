@@ -42,11 +42,13 @@
    - `Podfile` — 구조는 이미 0.84.1 최신 템플릿과 동일(매 버전 diff 반영해온 덕분). 기존에 있던 커스텀 pod(`react-native-splash-screen`, `RNGestureHandler`, `RNReanimated`, `Firebase/Analytics`, `Firebase/Auth`, `Firebase/Firestore`, `Permission-AppTrackingTransparency`)를 그대로 옮겨왔음
    - `AppDelegate.swift` — 새 템플릿은 완전히 새로운 Swift 기반 부트스트랩 방식이라, 기존 `AppDelegate.mm`에 있던 커스텀 로직(Firebase 초기화 `FirebaseApp.configure()`, 스플래시 화면 `RNSplashScreen.show()`)만 Swift로 재작성해서 추가함. Flipper 관련 코드는 Android에서처럼 완전히 제거함 (0.82+ bridgeless에서 동작 불가)
    - `hero-Bridging-Header.h` 새로 생성 (Swift에서 Objective-C 라이브러리인 RNSplashScreen을 쓰기 위함), `SWIFT_OBJC_BRIDGING_HEADER` 빌드 세팅 추가
-4. 리소스 파일 복사(단, **Xcode 프로젝트에 아직 연결 안 함** — 아래 "맥에서 할 일" 참고):
-   - `GoogleService-Info.plist` (Firebase 설정)
-   - `hero/SplashScreen.storyboard` (기존 커스텀 스플래시 디자인)
-   - `hero/heroRelease.entitlements` (push 알림)
-   - `hero/Fonts/*.otf` 6개 (NotoSansKR — 원래 `ios/`엔 폰트 파일 자체가 아예 없었고 Info.plist에만 선언돼 있던 상태였음, `src/assets/fonts/`에서 가져옴)
+4. 리소스 파일 복사:
+   - `GoogleService-Info.plist` (Firebase 설정) — Xcode에서 Add Files 필요 (아래 참고)
+   - `hero/SplashScreen.storyboard` (기존 커스텀 스플래시 디자인) — Xcode에서 Add Files 필요
+   - `hero/heroRelease.entitlements` (push 알림) — 빌드 세팅에 경로 등록해둠
+   - `hero/Fonts/*.otf` 6개 (NotoSansKR — 원래 `ios/`엔 폰트 파일 자체가 아예 없었고 Info.plist에만 선언돼 있던 상태였음, `src/assets/fonts/`에서 가져옴) — Xcode에서 Add Files 필요
+   - **`Images.xcassets/AppIcon.appiconset/`, `LaunchScreen_2.imageset/`, `SplashImage.imageset/`** — 기존 프로젝트에 실제로 존재하던 앱 아이콘(9개 사이즈, 1024 마케팅 아이콘 포함)과 스플래시 이미지를 그대로 옮겨왔습니다. **Xcode 작업 불필요** — `Images.xcassets`는 폴더 전체가 pbxproj에 `folder.assetcatalog` 타입 하나로 참조되는 특수 케이스라, 폴더 안에 파일만 있으면 Xcode가 자동으로 인식합니다.
+   - ~~(정정) 이전에 "앱 아이콘이 전혀 없다"고 안내드렸는데, 이는 제 확인 실수였습니다. 실제 아이콘은 `Media.xcassets`(진짜 빈 폴더)가 아니라 `Images.xcassets`에 있었습니다. 위와 같이 이식 완료했습니다.~~
 
 ## 4. 맥에서 반드시 해야 할 일 (우선순위 순)
 
@@ -63,7 +65,7 @@ mv ios_0.84.1_new ios
 ```
 
 ### 4-3. Xcode에서 리소스를 실제 프로젝트에 연결 (제일 중요, 안 하면 빌드는 되는데 기능이 빠짐)
-Windows에서는 pbxproj를 텍스트로 직접 조작하는 게 위험해서(빌드 검증 불가) 파일만 복사해두고 실제 연결은 남겨뒀습니다. Xcode에서:
+Windows에서는 pbxproj를 텍스트로 직접 조작하는 게 위험해서(빌드 검증 불가) 파일만 복사해두고 실제 연결은 남겨뒀습니다. **앱 아이콘/스플래시 이미지(`Images.xcassets` 안의 것들)는 이미 자동 인식되므로 아래 작업 불필요.** Xcode에서:
 1. `hero` 그룹 우클릭 → **Add Files to "hero"...**
 2. 아래 파일들을 선택, **"Copy items if needed" 체크 해제**(이미 제자리에 있음), **Target Membership에 `hero` 체크**:
    - `GoogleService-Info.plist`
@@ -89,7 +91,7 @@ open hero.xcworkspace   # .xcodeproj 아니고 .xcworkspace로 열 것
 ### 4-5. 확인/결정이 필요한 항목 (제가 임의로 못 정한 것들)
 | 항목 | 현재 상태 | 확인 필요 사항 |
 |---|---|---|
-| 앱 아이콘 | **완전히 없음** (기존 `Media.xcassets`가 비어있었음, 새 `Images.xcassets`도 플레이스홀더뿐) | 실제 아이콘 이미지(1024×1024) 필요. Android `mipmap` 아이콘을 참고하거나 디자인팀에서 받아야 함 |
+| 앱 아이콘 | **이미 있음** (기존 `Images.xcassets/AppIcon.appiconset`에서 이식 완료 — 1024 마케팅 아이콘 포함 9개 사이즈 전부) | iPad용 아이콘 사이즈는 없음(iPhone 전용으로 보임) — iPad 지원 안 하면 무시해도 됨 |
 | `MARKETING_VERSION` | iOS `1.0.7` vs Android `versionName 1.0.9` | 스토어 제출 전 버전 번호를 맞출지 결정 필요 |
 | `CURRENT_PROJECT_VERSION`(빌드번호) | `202210280` (2022년 값 그대로 유지) | 실제 App Store Connect 업로드 전에 새 빌드 번호로 갱신 권장 |
 | `heroRelease.entitlements`의 `aps-environment` | `production`으로 고정, Debug/Release 둘 다 같은 파일 사용 | 보통 Debug는 `development`로 분리하는 게 정석. Push 알림 디버그 테스트 시 문제될 수 있음 |
