@@ -1,0 +1,10 @@
+{
+    "webURL": "https://www.motherhero.kr/devWeb/",
+    "serverURL": "https://www.motherhero.kr/heroDev/",
+    "publicWeb": "https://www.motherhero.kr/",
+    "public": "https://www.motherhero.kr/hero/",
+    "localWeb": "http://172.30.1.27:8080/",
+    "local": "http://172.30.1.27:8082/",
+    "devWeb": "https://www.motherhero.kr/devWeb/",
+    "dev": "https://www.motherhero.kr/heroDev/"
+} 
