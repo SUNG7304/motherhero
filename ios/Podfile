@@ -5,8 +5,16 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
+require_relative '../node_modules/react-native-permissions/scripts/setup'
+
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
+
+# NOTE(migration 0.84.1): "No permission handler detected" 런타임 에러 수정.
+# 아래 target 블록의 개별 pod 'Permission-AppTrackingTransparency' 방식은
+# RNPermissionsModule.mm이 헤더를 __has_include로 못 찾아서 핸들러 미검출로 뜸.
+# 공식 권장 방식인 setup_permissions로 RNPermissions 본체 podspec에 직접 포함시킴.
+setup_permissions(['AppTrackingTransparency'])
 
 linkage = ENV['USE_FRAMEWORKS']
 if linkage != nil
@@ -23,10 +31,12 @@ target 'hero' do
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
 
+  # NOTE(migration 0.84.1): 아래 3개는 예전 Podfile부터 있던 수동 path pod입니다.
+  # 최신 오토링킹(use_react_native!)이 같은 모듈을 자동으로 연결하려고 하면서
+  # "duplicate pod" 에러가 날 수 있습니다. pod install 시 에러 나면 이 3줄을
+  # 지우고 다시 시도해보세요 (오토링킹만으로 충분할 가능성이 높습니다).
   pod 'react-native-splash-screen', :path => '../node_modules/react-native-splash-screen'
-
   pod 'RNGestureHandler', :path => '../node_modules/react-native-gesture-handler'
-
   pod 'RNReanimated', :path => '../node_modules/react-native-reanimated'
 
   # Add the Firebase pod for Google Analytics
@@ -37,22 +47,38 @@ target 'hero' do
 
   # Add the pods for any other Firebase products you want to use in your app
   # For example, to use Firebase Authentication and Cloud Firestore
+  # NOTE(migration 0.84.1): 앱 JS 소스에서는 @react-native-firebase/app, database,
+  # messaging만 사용합니다 (Auth/Firestore 미사용으로 보임). 아래 두 줄은 예전부터
+  # 있던 것을 그대로 옮겨왔는데, 실제로 안 쓰면 지워도 될 가능성이 있습니다.
   pod 'Firebase/Auth'
   pod 'Firebase/Firestore'
-
-  permissions_path = '../node_modules/react-native-permissions/ios'
-  pod 'Permission-AppTrackingTransparency', :path => "#{permissions_path}/AppTrackingTransparency"
-
-  target 'heroTests' do
-    inherit! :complete
-    # Pods for testing
-  end
 
   post_install do |installer|
     react_native_post_install(
       installer,
       config[:reactNativePath],
-      :mac_catalyst_enabled => false
+      :mac_catalyst_enabled => false,
+      # :ccache_enabled => true
     )
+
+    # NOTE(migration 0.84.1): use_frameworks! :linkage => :static 사용 시 일부
+    # 서드파티 pod(react-native-permissions 등)가 React-Core 헤더를 non-modular
+    # 하게 include해서 -Werror=non-modular-include-in-framework-module 에러가 남.
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |config|
+        config.build_settings['CLANG_ALLOW_NON_MODULAR_INCLUDES_IN_FRAMEWORK_MODULES'] = 'YES'
+      end
+
+      # NOTE(migration 0.84.1): @react-native-firebase/app, messaging가 각자 프레임워크
+      # 모듈로 빌드되면서 둘 다 RCTBridgeModule.h(RCTPromiseRejectBlock 등)를 textual하게
+      # include하는데, Clang 모듈 시스템이 이 선언의 소유권을 한쪽 모듈에만 부여해서
+      # "declaration of X must be imported from module Y before it is required" 에러가 남.
+      # 이 pod들은 모듈이 아닌 일반 헤더로 처리해서 충돌을 피함.
+      if ['RNFBApp', 'RNFBMessaging', 'RNFBDatabase'].include?(target.name)
+        target.build_configurations.each do |config|
+          config.build_settings['DEFINES_MODULE'] = 'NO'
+        end
+      end
+    end
   end
 end

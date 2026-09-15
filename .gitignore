@@ -64,3 +64,9 @@ android/app/src/main/assets/index.android.bundle.meta
 # Ruby / CocoaPods
 /ios/Pods/
 /vendor/bundle/
+
+# React Native (machine-specific)
+/ios/.xcode.env.local
+
+# Legacy iOS project backup (2022, pre-0.84.1 migration) — local rollback reference only
+/ios_old_2022_backup/

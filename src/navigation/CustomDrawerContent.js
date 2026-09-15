@@ -201,7 +201,7 @@ const CustomDrawerContent = (props) => {
             <Text style={[styles.contentText, {color:'#ED1164', marginLeft:10}]}>로그아웃</Text>
           </TouchableOpacity> : null }
           <View style={styles.versionView}>
-            <Text style={styles.versionText}>v2.0.0</Text>
+            <Text style={styles.versionText}>v1.11.0</Text>
           </View>
         </DrawerContentScrollView>
 
