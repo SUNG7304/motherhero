@@ -198,7 +198,9 @@ dependencies {
 
     // firebase
     implementation platform('com.google.firebase:firebase-bom:29.0.3')
-    implementation 'com.google.firebase:firebase-analytics'
+    // firebase-analytics removed: not used by the app (no JS usage), and its
+    // transitive play-services-measurement-api dependency was injecting the
+    // com.google.android.gms.permission.AD_ID permission unnecessarily.
     // Add the SDK for Firebase Cloud Messaging
     implementation 'com.google.firebase:firebase-messaging:20.2.3'
     
