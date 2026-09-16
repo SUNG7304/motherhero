@@ -16,7 +16,7 @@ import { LogBox } from 'react-native';
 // import { getTrackingStatus, requestTrackingPermission } from 'react-native-tracking-transparency';
 import {request, PERMISSIONS} from 'react-native-permissions';
 import SplashScreen from 'react-native-splash-screen'; /** 추가 **/
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import messaging from '@react-native-firebase/messaging';
@@ -67,15 +67,21 @@ import MyChatList from './navigation/MyChatList';
 import { Provider } from './context/index';
 import BottomText from './components/BottomText';
 
+const navigationRef = createNavigationContainerRef();
+
 const App: () => Node = () => {
   const [isTryFin, setIsTryFin] = useState(false);
 
   useEffect(() => {
-    BackHandler.addEventListener('hardwareBackPress', handleBackButton);
-    // return BackHandler.removeEventListener('hardwareBackPress', handleBackButton);
-  })
+    const subscription = BackHandler.addEventListener('hardwareBackPress', handleBackButton);
+    return () => subscription.remove();
+  }, [isTryFin])
 
   const handleBackButton = () => {
+    if (navigationRef.isReady() && navigationRef.canGoBack()) {
+      navigationRef.goBack();
+      return true;
+    }
     if(isTryFin) {
       BackHandler.exitApp();
     }
@@ -192,7 +198,7 @@ const App: () => Node = () => {
   return (
     <Provider>
       {isTryFin ? <BottomText isTryFin={isTryFin} text={'한번 더 누르시면 종료됩니다.'}/> : null}
-      <NavigationContainer navigationInChildEnabled>
+      <NavigationContainer ref={navigationRef} navigationInChildEnabled>
         <MyDrawer />
       </NavigationContainer>
     </Provider>
