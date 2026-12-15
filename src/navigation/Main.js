@@ -1,5 +1,5 @@
 import React, {useEffect, useContext, useState, useRef} from 'react';
-import { Dimensions, StatusBar, Image, SafeAreaView, StyleSheet, TouchableOpacity, View, Text, Linking, ImageBackground, ScrollView, Platform, BackHandler } from 'react-native';
+import { Dimensions, StatusBar, Image, SafeAreaView, StyleSheet, TouchableOpacity, View, Text, Linking, ImageBackground, ScrollView, Platform, BackHandler, AppState, useWindowDimensions } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Swiper from 'react-native-swiper';
 // import { SwiperFlatList } from 'react-native-swiper-flatlist';
@@ -26,7 +26,11 @@ const Main = ({ navigation }) => {
     const { state: { uid, id, moveAgePageInfo, haveChat }, dispatch } = useContext( Context );
     const [isPopup, setIsPopup] = useState(false);
     const [serverBanner, setServerBanner] = useState([]);
+    const [bannerLoaded, setBannerLoaded] = useState(false);
     const [noticeList, setNoticeList] = useState([]);
+    const { width: windowWidth } = useWindowDimensions();
+    const isFocusedRef = useRef(isFocused);
+    isFocusedRef.current = isFocused;
 
 
     useEffect(() => {
@@ -53,13 +57,10 @@ const Main = ({ navigation }) => {
             autoLogin();
             getNoticeList();
             getMoveAgePageInfo();
-            // getServerBanner();
+            getServerBanner();
             if(swiperRef.current) {
                 swiperRef.current.scrollBy(0, true);
             }
-        }
-        else {
-            getServerBanner();
         }
         return () => {
             console.log('unFocused')
@@ -67,8 +68,14 @@ const Main = ({ navigation }) => {
     }, [isFocused])
 
     useEffect(() => {
-        getServerBanner();
-    }, [])
+        const subscription = AppState.addEventListener('change', (status) => {
+            if(status === 'active' && isFocusedRef.current) {
+                getServerBanner();
+                getNoticeList();
+            }
+        });
+        return () => subscription.remove();
+    }, []);
 
     const bannerView = () => {
         return imagePathList.map( (value, index) => 
@@ -83,8 +90,8 @@ const Main = ({ navigation }) => {
 
     const serverBannerView = () => {
         return serverBanner.map( (value, index) => 
-            (<TouchableOpacity style={{flex:1}} onPress={() => bannerEvent(value)}>
-                <ImageBackground key={index} source={{uri: serverURL + value.BannerPath}} style={styles.slide}>
+            (<TouchableOpacity key={value.BannerUID || index} style={{flex:1}} onPress={() => bannerEvent(value)}>
+                <ImageBackground source={{uri: serverURL + value.BannerPath}} style={styles.slide}>
                 </ImageBackground>
             </TouchableOpacity>)
         );
@@ -143,14 +150,29 @@ const Main = ({ navigation }) => {
     }
     
     const getServerBanner = async () => {
-        const result = await axios({
-            url: serverURL + 'index/banner',
-            method: 'get',
-        });
-        const data = result.data;
-        const info = data.info;
-        const append = info.append;
-        setServerBanner(append);
+        for(let attempt = 0; attempt < 3; attempt++) {
+            try {
+                const result = await axios({
+                    url: serverURL + 'index/banner',
+                    method: 'get',
+                    timeout: 10000,
+                });
+                const append = result.data && result.data.info && result.data.info.append;
+                if(Array.isArray(append)) {
+                    setServerBanner(prev => {
+                        const same = prev.length === append.length
+                            && prev.every((v, i) => v.BannerUID === append[i].BannerUID && v.BannerPath === append[i].BannerPath);
+                        return same ? prev : append;
+                    });
+                    setBannerLoaded(true);
+                    return;
+                }
+            } catch(e) {
+                console.log('getServerBanner error', e && e.message);
+            }
+            await new Promise(resolve => setTimeout(resolve, 1500 * (attempt + 1)));
+        }
+        setBannerLoaded(true);
     }
 
     const getMoveAgePageInfo = async () => {
@@ -196,18 +218,23 @@ const Main = ({ navigation }) => {
     }
 
     async function getNoticeList() {
-        const result = await axios({
-            url: serverURL + 'index/board',
-            method: 'get',
-            params: {
-                page: 1,
-                limit: 5,
-                BoardType: 'notice'
+        try {
+            const result = await axios({
+                url: serverURL + 'index/board',
+                method: 'get',
+                timeout: 10000,
+                params: {
+                    page: 0,
+                    limit: 5,
+                    BoardType: 'notice'
+                }
+            });
+            const data = result.data;
+            if(data.status == 200) {
+                setNoticeList(data.info);
             }
-        });
-        const data = result.data;
-        if(data.status == 200) {
-            setNoticeList(data.info);
+        } catch(e) {
+            console.log('getNoticeList error', e && e.message);
         }
     }
 
@@ -332,7 +359,9 @@ const Main = ({ navigation }) => {
                 
                 <ScrollView  showsVerticalScrollIndicator={false}>
                     <View style={styles.titleView}>
-                        <Swiper 
+                        {bannerLoaded ? (
+                        <Swiper
+                            key={windowWidth}
                             ref={swiperRef}
                             autoplay={true}
                             autoplayTimeout={6}
@@ -345,6 +374,7 @@ const Main = ({ navigation }) => {
                         >
                             {serverBanner[0] ? serverBannerView() : bannerView()}
                         </Swiper>
+                        ) : <View style={{height: 250, backgroundColor: '#FFF'}} />}
                     </View>
                     <SearchBox navigation={navigation} 
                         searchPlaceholder={"지원서비스 정보 검색하기"}
