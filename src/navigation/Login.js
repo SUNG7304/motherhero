@@ -269,7 +269,8 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     borderColor: 'gray',
     borderWidth: 1,
-    width: 330
+    width: 330,
+    color: '#000000'
   },
   checkedViewStyle: {
     backgroundColor: '#92D14F',

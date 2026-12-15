@@ -32,6 +32,9 @@ const styles = StyleSheet.create({
     borderColor:'#000000',
     borderRadius:5
   },
+  input:{
+    color:'#000000'
+  },
   disabled:{
     backgroundColor:'#e9e9e9'
   }
